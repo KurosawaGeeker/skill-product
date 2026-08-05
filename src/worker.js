@@ -1,4 +1,5 @@
 const REPOSITORY_URL = "https://github.com/virgiliojr94/book-to-skill";
+const MOSOO_URL = "https://mosoo.ai/";
 const MAX_FILE_SIZE = 64 * 1024 * 1024;
 const MAX_FILES = 10;
 const RUN_TIMEOUT_MS = 5 * 60 * 1000;
@@ -268,6 +269,9 @@ function renderPage() {
       .brand { display: inline-flex; align-items: center; gap: 9px; }
       .brand { color: #1f2328; font-weight: 600; letter-spacing: -0.01em; }
       .github-icon { width: 18px; height: 18px; border-radius: 4px; }
+      .powered-by { display: inline-flex; align-items: center; gap: 7px; color: #57606a; font-size: 13px; }
+      .powered-by:hover { color: #0969da; text-decoration: none; }
+      .mosoo-icon { width: 18px; height: 18px; border-radius: 50%; }
       main { width: min(880px, calc(100% - 32px)); min-height: calc(100dvh - 64px); margin: 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 36px 0 44px; }
       .hero { text-align: center; margin-bottom: 22px; }
       .hero-logo-v2 { display: block; width: 86px; height: 86px; object-fit: contain; margin: 0 auto 18px; }
@@ -293,9 +297,9 @@ function renderPage() {
       .result { margin-top: 22px; border: 1px solid #d0d7de; border-radius: 6px; overflow: hidden; }
       .result-label { padding: 9px 14px; border-bottom: 1px solid #d8dee4; background: #f6f8fa; color: #57606a; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
       pre { margin: 0; padding: 16px; max-height: 42dvh; overflow: auto; white-space: pre-wrap; word-break: break-word; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
-      footer { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 14px; margin-top: 26px; color: #656d76; font-size: 12px; }
-      .badges { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-      .badges img { height: 20px; }
+      footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 9px 14px; margin-top: 8px; color: #656d76; font-size: 12px; }
+      .badges { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; }
+      .badges img { height: 28px; }
       @media (max-width: 600px) { .topbar { padding: 0 16px; } main { width: min(100% - 24px, 880px); padding-top: 28px; } .composer-footer { align-items: flex-start; } .actions { flex-wrap: wrap; } }
     </style>
   </head>
@@ -304,6 +308,10 @@ function renderPage() {
       <a class="brand" href="${REPOSITORY_URL}" target="_blank" rel="noreferrer">
         <img class="github-icon" src="https://github.com/favicon.ico" alt="" width="18" height="18" />
         <span>virgiliojr94 / book-to-skill</span>
+      </a>
+      <a class="powered-by" href="${MOSOO_URL}" target="_blank" rel="noreferrer">
+        <img class="mosoo-icon" src="https://mosoo.ai/favicon.svg" alt="" width="18" height="18" />
+        <span>Powered by Mosoo</span>
       </a>
     </header>
     <main>
@@ -332,9 +340,11 @@ function renderPage() {
       </section>
       <footer>
         <div class="badges">
-          <a href="${REPOSITORY_URL}/releases" target="_blank" rel="noreferrer"><img src="https://img.shields.io/github/v/release/virgiliojr94/book-to-skill?style=flat-square&color=0969da" alt="Latest release" /></a>
-          <img src="https://img.shields.io/badge/Agent_Skills-Open_Standard-0969da?style=flat-square" alt="Agent Skills Open Standard" />
-          <img src="https://img.shields.io/badge/License-MIT-0969da?style=flat-square" alt="MIT License" />
+          <a href="${REPOSITORY_URL}/releases" target="_blank" rel="noreferrer"><img src="https://img.shields.io/github/v/release/virgiliojr94/book-to-skill?style=for-the-badge&color=blueviolet" alt="Latest release" /></a>
+          <img src="https://img.shields.io/badge/Agent_Skills-Open_Standard-blueviolet?style=for-the-badge" alt="Agent Skills Open Standard" />
+          <img src="https://img.shields.io/badge/PDF%20%E2%80%A2%20EPUB%20%E2%80%A2%20DOCX%20%E2%80%A2%20MD%20%E2%80%A2%20HTML%20%E2%80%A2%20RTF%20%E2%80%A2%20MOBI-supported-green?style=for-the-badge" alt="Formats supported" />
+          <img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License" />
+          <a href="https://github.com/sponsors/virgiliojr94" target="_blank" rel="noreferrer"><img src="https://img.shields.io/github/sponsors/virgiliojr94?style=for-the-badge&color=ea4aaa&logo=githubsponsors&logoColor=white" alt="Sponsors" /></a>
         </div>
       </footer>
     </main>
