@@ -1,0 +1,6 @@
+schema = 1
+app_id = "01KZ8ZX52YCNQCFQ61YP9ASFDK"
+
+[[agents]]
+name = "Book to Skill"
+agent_id = "01KZ900H5JJ9KBBY3D01QZF9E1"
