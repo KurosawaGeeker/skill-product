@@ -265,20 +265,22 @@ function renderPage() {
       a { color: #0969da; text-decoration: none; }
       a:hover { text-decoration: underline; }
       .topbar { height: 64px; border-bottom: 1px solid #d0d7de; display: flex; align-items: center; justify-content: space-between; padding: 0 32px; }
-      .brand, .repo-link { display: inline-flex; align-items: center; gap: 9px; }
+      .brand { display: inline-flex; align-items: center; gap: 9px; }
       .brand { color: #1f2328; font-weight: 600; letter-spacing: -0.01em; }
       .github-icon { width: 18px; height: 18px; border-radius: 4px; }
-      .repo-link { color: #57606a; font-size: 14px; }
-      main { width: min(880px, calc(100% - 32px)); min-height: calc(100dvh - 64px); margin: 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 48px 0 56px; }
+      main { width: min(880px, calc(100% - 32px)); min-height: calc(100dvh - 64px); margin: 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 36px 0 44px; }
+      .hero { text-align: center; margin-bottom: 22px; }
+      .hero-logo { display: block; width: 86px; height: 86px; object-fit: contain; margin: 0 auto 18px; }
       .intro { margin-bottom: 18px; }
-      h1 { font-size: 24px; line-height: 1.25; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.02em; }
-      .intro p { margin: 0; color: #656d76; font-size: 14px; }
+      h1 { font-size: 26px; line-height: 1.25; font-weight: 600; margin: 0 0 7px; letter-spacing: -0.02em; }
+      .intro p { max-width: 620px; margin: 0 auto; color: #656d76; font-size: 14px; line-height: 1.5; }
       .composer { border: 1px solid #d0d7de; border-radius: 6px; overflow: hidden; background: #fff; }
       textarea { display: block; width: 100%; min-height: 180px; resize: vertical; border: 0; padding: 16px; font: inherit; font-size: 15px; line-height: 1.55; color: #1f2328; outline: none; }
       textarea::placeholder { color: #8c959f; }
       .composer-footer { min-height: 52px; border-top: 1px solid #d8dee4; background: #f6f8fa; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px 8px 14px; }
       .actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
-      .attach { color: #57606a; cursor: pointer; font-size: 13px; white-space: nowrap; }
+      .attach { display: inline-flex; align-items: center; gap: 6px; color: #57606a; cursor: pointer; font-size: 13px; white-space: nowrap; }
+      .attach-icon { font-size: 16px; line-height: 1; }
       .attach:hover { color: #0969da; }
       input[type=file] { display: none; }
       .files { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -294,27 +296,29 @@ function renderPage() {
       footer { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 14px; margin-top: 26px; color: #656d76; font-size: 12px; }
       .badges { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
       .badges img { height: 20px; }
-      @media (max-width: 600px) { .topbar { padding: 0 16px; } .repo-link { display: none; } main { width: min(100% - 24px, 880px); padding-top: 28px; } .composer-footer { align-items: flex-start; } .actions { flex-wrap: wrap; } }
+      @media (max-width: 600px) { .topbar { padding: 0 16px; } main { width: min(100% - 24px, 880px); padding-top: 28px; } .composer-footer { align-items: flex-start; } .actions { flex-wrap: wrap; } }
     </style>
   </head>
   <body>
     <header class="topbar">
       <a class="brand" href="${REPOSITORY_URL}" target="_blank" rel="noreferrer">
         <img class="github-icon" src="https://github.com/favicon.ico" alt="" width="18" height="18" />
-        <span>book-to-skill</span>
+        <span>virgiliojr94 / book-to-skill</span>
       </a>
-      <a class="repo-link" href="${REPOSITORY_URL}" target="_blank" rel="noreferrer">virgiliojr94 / book-to-skill</a>
     </header>
     <main>
-      <div class="intro">
-        <h1>Book to Skill</h1>
-        <p>The online version of Book-to-Skill. Powered by Mosoo.</p>
+      <div class="hero">
+        <img class="hero-logo" src="https://raw.githubusercontent.com/virgiliojr94/book-to-skill/main/docs/assets/logo.png" alt="Book-to-Skill" width="86" height="86" />
+        <div class="intro">
+          <h1>Book-to-Skill</h1>
+          <p>The online version of Book-to-Skill. Add a book, document, image, or text to turn it into a structured skill for your agent.</p>
+        </div>
       </div>
       <form class="composer" id="composer">
-        <textarea id="message" name="message" placeholder="Add a book, document, image, or text…" aria-label="Source material"></textarea>
+        <textarea id="message" name="message" placeholder="Add a book, document, image, or text to turn it into a skill…" aria-label="Source material"></textarea>
         <div class="composer-footer">
           <div class="actions">
-            <label class="attach" for="files">Attach files</label>
+            <label class="attach" for="files"><span class="attach-icon" aria-hidden="true">📎</span><span>Attach files</span></label>
             <input id="files" name="files" type="file" multiple accept=".pdf,.epub,.docx,.html,.md,.txt,.rtf,.mobi,.azw,.azw3,image/*" />
             <div class="files" id="files-list" aria-live="polite"></div>
           </div>
@@ -327,13 +331,11 @@ function renderPage() {
         <pre id="output"></pre>
       </section>
       <footer>
-        <span>Book-to-Skill is open source.</span>
         <div class="badges">
           <a href="${REPOSITORY_URL}/releases" target="_blank" rel="noreferrer"><img src="https://img.shields.io/github/v/release/virgiliojr94/book-to-skill?style=flat-square&color=0969da" alt="Latest release" /></a>
           <img src="https://img.shields.io/badge/Agent_Skills-Open_Standard-0969da?style=flat-square" alt="Agent Skills Open Standard" />
           <img src="https://img.shields.io/badge/License-MIT-0969da?style=flat-square" alt="MIT License" />
         </div>
-        <a href="${REPOSITORY_URL}" target="_blank" rel="noreferrer">View source on GitHub</a>
       </footer>
     </main>
     <script>
