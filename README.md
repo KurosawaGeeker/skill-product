@@ -1,8 +1,10 @@
-# Book to Skill
+# Skill Agent App Template
 
-The online version of [book-to-skill](https://github.com/virgiliojr94/book-to-skill), powered by [Mosoo](https://mosoo.ai).
+Reusable single-page Agent App template: a clean GitHub-style Composer backed by a published Mosoo Agent.
 
-This repository keeps the source skill in [`book-to-skill/`](./book-to-skill/). The deployed Mosoo Agent uses the same `SKILL.md` and supporting files.
+The current instance wraps [book-to-skill](https://github.com/virgiliojr94/book-to-skill). The Worker reads [`skill-app.config.json`](./skill-app.config.json), then fetches the target repository's GitHub metadata, README badges, and logo at page render time. The frontend does not contain skill-specific repository labels or assets.
+
+The complete product prompt, UI contract, replacement checklist, and Mosoo boundary are documented in [`TEMPLATE.md`](./TEMPLATE.md).
 
 ## Local development
 
@@ -18,5 +20,4 @@ Never commit the token. The browser only calls the local Worker endpoint.
 
 ## Mosoo deployment
 
-`.mosoo.toml` binds the published `book-to-skill` Agent as `MOSOO_AGENT_BOOK_TO_SKILL_URL`. Deploy from the public repository's default branch with the latest Mosoo CLI.
-
+`.mosoo.toml` binds the published Agent as the generic `MOSOO_AGENT_URL`. To wrap another Skill, replace the repository and Agent binding values described in [`TEMPLATE.md`](./TEMPLATE.md); the Worker UI stays unchanged.

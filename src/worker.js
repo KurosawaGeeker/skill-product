@@ -1,5 +1,10 @@
-const REPOSITORY_URL = "https://github.com/virgiliojr94/book-to-skill";
+import appConfig from "../skill-app.config.json" with { type: "json" };
+
+const REPOSITORY_URL = appConfig.repository;
 const MOSOO_URL = "https://mosoo.ai/";
+const MOSOO_ICON_URL = "https://mosoo.ai/favicon.svg";
+const DEFAULT_AGENT_BINDING_ENV = appConfig.agent?.bindingEnv || "MOSOO_AGENT_URL";
+const UI_CONFIG = { ...(appConfig.ui || {}), ...(appConfig.uiOverrides || {}) };
 const MAX_FILE_SIZE = 64 * 1024 * 1024;
 const MAX_FILES = 10;
 const RUN_TIMEOUT_MS = 5 * 60 * 1000;
@@ -10,7 +15,11 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/") {
-      return htmlResponse(renderPage());
+      return htmlResponse(renderPage(await resolveSkillMetadata()));
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/metadata") {
+      return jsonResponse(await resolveSkillMetadata());
     }
 
     if (request.method === "POST" && url.pathname === "/api/run") {
@@ -93,7 +102,7 @@ async function handleRun(request, env) {
 }
 
 function resolveBinding(env) {
-  const boundUrl = String(env.MOSOO_AGENT_BOOK_TO_SKILL_URL || "").trim();
+  const boundUrl = String(env[DEFAULT_AGENT_BINDING_ENV] || env.MOSOO_AGENT_BOOK_TO_SKILL_URL || "").trim();
   const apiBase = String(env.MOSOO_API_BASE || "https://try.mosoo.ai/api/v1").replace(/\/+$/, "");
   const token = String(env.MOSOO_API_TOKEN || "").trim();
   const agentId = String(env.MOSOO_AGENT_ID || "").trim();
@@ -252,13 +261,178 @@ function htmlResponse(body, status = 200) {
   });
 }
 
-function renderPage() {
+function defaultSkillMetadata() {
+  const repository = parseRepositoryUrl(REPOSITORY_URL);
+  const displayName = UI_CONFIG.title || formatSkillName(repository?.name || "Skill");
+  return {
+    repositoryUrl: REPOSITORY_URL,
+    repositoryLabel: repository?.fullName.replace("/", " / ") || REPOSITORY_URL,
+    displayName,
+    description: UI_CONFIG.inputHint || "Add source material to run this skill.",
+    placeholder: UI_CONFIG.placeholder || "Add source material to run this skill…",
+    logoUrl: UI_CONFIG.logoUrl || (repository ? rawAssetUrl(repository, "master", "docs/assets/logo.png") : ""),
+    badges: UI_CONFIG.badges || fallbackBadges(repository)
+  };
+}
+
+async function resolveSkillMetadata() {
+  const fallback = defaultSkillMetadata();
+  const repository = parseRepositoryUrl(fallback.repositoryUrl);
+  if (!repository) return fallback;
+
+  try {
+    const repoData = await fetchJsonWithTimeout(`https://api.github.com/repos/${repository.fullName}`);
+    const branch = repoData.default_branch || "main";
+    const readmeUrl = `https://raw.githubusercontent.com/${repository.fullName}/${encodeURIComponent(branch)}/README.md`;
+    const githubHeaders = {
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "skill-agent-app-template"
+    };
+    const readme = await fetchTextWithTimeout(readmeUrl, { Accept: "text/plain", "User-Agent": "skill-agent-app-template" })
+      .catch(() => fetchTextWithTimeout(`https://api.github.com/repos/${repository.fullName}/readme`, {
+        ...githubHeaders,
+        Accept: "application/vnd.github.raw+json"
+      }))
+      .catch(() => "");
+    const logoSource = UI_CONFIG.logoUrl || extractLogoSource(readme);
+    const badges = UI_CONFIG.badges || extractBadges(readme, repository);
+
+    return {
+      repositoryUrl: repoData.html_url || fallback.repositoryUrl,
+      repositoryLabel: repoData.full_name ? repoData.full_name.replace("/", " / ") : fallback.repositoryLabel,
+      displayName: UI_CONFIG.title || extractReadmeTitle(readme) || formatSkillName(repoData.name || repository.name),
+      description: UI_CONFIG.inputHint || repoData.description || fallback.description,
+      placeholder: UI_CONFIG.placeholder || fallback.placeholder,
+      logoUrl: logoSource ? resolveAssetUrl(logoSource, repository, branch) : fallback.logoUrl,
+      badges: badges.length > 0 ? badges : fallback.badges
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+async function fetchTextWithTimeout(url, headers = { Accept: "application/vnd.github+json", "User-Agent": "skill-agent-app-template" }) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2500);
+  try {
+    const response = await fetch(url, {
+      headers: { ...headers, "X-GitHub-Api-Version": "2022-11-28" },
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error(`GitHub returned ${response.status}.`);
+    return response.text();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function fetchJsonWithTimeout(url) {
+  return JSON.parse(await fetchTextWithTimeout(url));
+}
+
+function parseRepositoryUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.hostname !== "github.com") return null;
+    const parts = url.pathname.split("/").filter(Boolean);
+    if (parts.length < 2) return null;
+    const owner = parts[0];
+    const name = parts[1].replace(/\.git$/, "");
+    return { owner, name, fullName: `${owner}/${name}` };
+  } catch {
+    return null;
+  }
+}
+
+function rawAssetUrl(repository, branch, source) {
+  return `https://raw.githubusercontent.com/${repository.fullName}/${encodeURIComponent(branch)}/${source.replace(/^\//, "")}`;
+}
+
+function resolveAssetUrl(source, repository, branch) {
+  if (/^https?:\/\//i.test(source)) return source;
+  return rawAssetUrl(repository, branch, source);
+}
+
+function extractLogoSource(readme) {
+  const images = [...readme.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)].map((match) => match[1]);
+  return images.find((source) => /logo/i.test(source)) || "docs/assets/logo.png";
+}
+
+function extractBadges(readme, repository) {
+  const sources = [...readme.matchAll(/https:\/\/img\.shields\.io\/[^\s"'<> )]+/g)]
+    .map((match) => match[0].replaceAll("&amp;", "&"));
+  const unique = [...new Set(sources)].slice(0, 8);
+  return unique.map((source) => ({
+    src: source,
+    href: source.includes("github/v/release") ? `${REPOSITORY_URL}/releases` : source.includes("github/sponsors") ? `https://github.com/sponsors/${repository.owner}` : "",
+    alt: "Repository badge"
+  }));
+}
+
+function fallbackBadges(repository) {
+  if (!repository) return [];
+  return [
+    {
+      src: `https://img.shields.io/github/v/release/${repository.fullName}?style=for-the-badge&color=blueviolet`,
+      href: `${REPOSITORY_URL}/releases`,
+      alt: "Latest release"
+    },
+    {
+      src: "https://img.shields.io/badge/License-MIT-blue?style=for-the-badge",
+      href: "",
+      alt: "MIT License"
+    }
+  ];
+}
+
+function extractReadmeTitle(readme) {
+  const htmlTitle = readme.match(/<h1[^>]*>\s*([^<]+?)\s*<\/h1>/i)?.[1];
+  const markdownTitle = readme.match(/^#\s+(.+)$/m)?.[1];
+  return formatSkillName((htmlTitle || markdownTitle || "").replace(/[*_`]/g, "").trim());
+}
+
+function formatSkillName(value) {
+  const smallWords = new Set(["a", "an", "and", "for", "of", "the", "to"]);
+  return String(value || "Skill")
+    .replace(/[_\s]+/g, "-")
+    .split("-")
+    .filter(Boolean)
+    .map((word, index) => {
+      const lower = word.toLowerCase();
+      return index > 0 && smallWords.has(lower) ? lower : lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join("-");
+}
+
+function escapeHtml(value) {
+  return String(value || "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function renderBadgeMarkup(badge) {
+  const image = `<img src="${escapeHtml(badge.src)}" alt="${escapeHtml(badge.alt || "Repository badge")}" />`;
+  return badge.href ? `<a href="${escapeHtml(badge.href)}" target="_blank" rel="noreferrer">${image}</a>` : image;
+}
+
+function renderPage(metadata = defaultSkillMetadata()) {
+  const repositoryUrl = escapeHtml(metadata.repositoryUrl);
+  const repositoryLabel = escapeHtml(metadata.repositoryLabel);
+  const displayName = escapeHtml(metadata.displayName);
+  const logoUrl = escapeHtml(metadata.logoUrl);
+  const description = escapeHtml(metadata.description);
+  const placeholder = escapeHtml(metadata.placeholder);
+  const badges = metadata.badges.map(renderBadgeMarkup).join("");
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Book to Skill</title>
+    <title>${displayName}</title>
     <style>
       :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1f2328; background: #fff; }
       * { box-sizing: border-box; }
@@ -305,25 +479,25 @@ function renderPage() {
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="${REPOSITORY_URL}" target="_blank" rel="noreferrer">
+      <a class="brand" href="${repositoryUrl}" target="_blank" rel="noreferrer">
         <img class="github-icon" src="https://github.com/favicon.ico" alt="" width="18" height="18" />
-        <span>virgiliojr94 / book-to-skill</span>
+        <span>${repositoryLabel}</span>
       </a>
       <a class="powered-by" href="${MOSOO_URL}" target="_blank" rel="noreferrer">
-        <img class="mosoo-icon" src="https://mosoo.ai/favicon.svg" alt="" width="18" height="18" />
+        <img class="mosoo-icon" src="${MOSOO_ICON_URL}" alt="" width="18" height="18" />
         <span>Powered by Mosoo</span>
       </a>
     </header>
     <main>
       <div class="hero">
-        <img class="hero-logo-v2" src="https://raw.githubusercontent.com/virgiliojr94/book-to-skill/master/docs/assets/logo.png?v=1" alt="Book-to-Skill" width="86" height="86" decoding="async" />
+        <img class="hero-logo-v2" src="${logoUrl}" alt="${displayName}" width="86" height="86" decoding="async" />
         <div class="intro">
-          <h1>Book-to-Skill</h1>
-          <p>The online version of Book-to-Skill. Add a book, document, image, or text to turn it into a structured skill for your agent.</p>
+          <h1>${displayName}</h1>
+          <p>The online version of ${displayName}. ${description}</p>
         </div>
       </div>
       <form class="composer" id="composer">
-        <textarea id="message" name="message" placeholder="Add a book, document, image, or text to turn it into a skill…" aria-label="Source material"></textarea>
+        <textarea id="message" name="message" placeholder="${placeholder}" aria-label="Source material"></textarea>
         <div class="composer-footer">
           <div class="actions">
             <label class="attach" for="files"><span class="attach-icon" aria-hidden="true">📎</span><span>Attach files</span></label>
@@ -339,13 +513,7 @@ function renderPage() {
         <pre id="output"></pre>
       </section>
       <footer>
-        <div class="badges">
-          <a href="${REPOSITORY_URL}/releases" target="_blank" rel="noreferrer"><img src="https://img.shields.io/github/v/release/virgiliojr94/book-to-skill?style=for-the-badge&color=blueviolet" alt="Latest release" /></a>
-          <img src="https://img.shields.io/badge/Agent_Skills-Open_Standard-blueviolet?style=for-the-badge" alt="Agent Skills Open Standard" />
-          <img src="https://img.shields.io/badge/PDF%20%E2%80%A2%20EPUB%20%E2%80%A2%20DOCX%20%E2%80%A2%20MD%20%E2%80%A2%20HTML%20%E2%80%A2%20RTF%20%E2%80%A2%20MOBI-supported-green?style=for-the-badge" alt="Formats supported" />
-          <img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License" />
-          <a href="https://github.com/sponsors/virgiliojr94" target="_blank" rel="noreferrer"><img src="https://img.shields.io/github/sponsors/virgiliojr94?style=for-the-badge&color=ea4aaa&logo=githubsponsors&logoColor=white" alt="Sponsors" /></a>
-        </div>
+        <div class="badges">${badges}</div>
       </footer>
     </main>
     <script>
