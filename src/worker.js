@@ -270,7 +270,7 @@ function renderPage() {
       .github-icon { width: 18px; height: 18px; border-radius: 4px; }
       main { width: min(880px, calc(100% - 32px)); min-height: calc(100dvh - 64px); margin: 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 36px 0 44px; }
       .hero { text-align: center; margin-bottom: 22px; }
-      .hero-logo { display: block; width: 86px; height: 86px; object-fit: contain; margin: 0 auto 18px; }
+      .hero-logo-v2 { display: block; width: 86px; height: 86px; object-fit: contain; margin: 0 auto 18px; }
       .intro { margin-bottom: 18px; }
       h1 { font-size: 26px; line-height: 1.25; font-weight: 600; margin: 0 0 7px; letter-spacing: -0.02em; }
       .intro p { max-width: 620px; margin: 0 auto; color: #656d76; font-size: 14px; line-height: 1.5; }
@@ -308,7 +308,7 @@ function renderPage() {
     </header>
     <main>
       <div class="hero">
-        <img class="hero-logo" src="https://raw.githubusercontent.com/virgiliojr94/book-to-skill/master/docs/assets/logo.png" alt="Book-to-Skill" width="86" height="86" />
+        <img class="hero-logo-v2" src="https://raw.githubusercontent.com/virgiliojr94/book-to-skill/master/docs/assets/logo.png?v=1" alt="Book-to-Skill" width="86" height="86" decoding="async" />
         <div class="intro">
           <h1>Book-to-Skill</h1>
           <p>The online version of Book-to-Skill. Add a book, document, image, or text to turn it into a structured skill for your agent.</p>
