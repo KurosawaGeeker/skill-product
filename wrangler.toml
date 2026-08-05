@@ -1,3 +1,8 @@
 name = "book-to-skill"
 main = "src/worker.js"
 compatibility_date = "2026-06-16"
+
+[vars]
+MOSOO_API_BASE = "https://try.mosoo.ai/api/v1"
+MOSOO_AGENT_ID = "01KZ95WAY63PKB3WXB9RF6T3H1"
+MOSOO_USER_ID = "01KWC7RWSNF3DAJFJF7891RQ5G"
