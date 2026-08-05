@@ -1,0 +1,11 @@
+schema = 1
+name = "book-to-skill"
+
+[deploy]
+adapter = "cloudflare-workers"
+wrangler = "wrangler.toml"
+
+[[agents]]
+name = "Book to Skill"
+expose = "public_thread"
+env = "MOSOO_AGENT_BOOK_TO_SKILL_URL"

@@ -1,0 +1,13 @@
+{
+  "input": {
+    "appId": "01KZ8ZX52YCNQCFQ61YP9ASFDK",
+    "name": "Book to Skill",
+    "description": "Turn books and source documents into structured Agent Skills through the book-to-skill workflow.",
+    "kind": "pet",
+    "runtimeId": "openai-runtime",
+    "provider": "openai",
+    "model": "gpt-5.4",
+    "prompt": "You are Book to Skill. Use the attached book-to-skill Skill as the complete source of truth for your behavior. Accept uploaded files, images, and text as source material. Follow the Skill workflow exactly, stay grounded in the supplied material, and return the resulting structured skill or the next required artifact. Do not add product commentary or invent a different workflow. Ask only for missing source material or a necessary clarification.",
+    "skillIds": ["01KZ8ZZXDDXWQAMZE98Q3NBWMN"]
+  }
+}
