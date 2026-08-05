@@ -308,7 +308,7 @@ function renderPage() {
     </header>
     <main>
       <div class="hero">
-        <img class="hero-logo" src="https://raw.githubusercontent.com/virgiliojr94/book-to-skill/main/docs/assets/logo.png" alt="Book-to-Skill" width="86" height="86" />
+        <img class="hero-logo" src="https://raw.githubusercontent.com/virgiliojr94/book-to-skill/master/docs/assets/logo.png" alt="Book-to-Skill" width="86" height="86" />
         <div class="intro">
           <h1>Book-to-Skill</h1>
           <p>The online version of Book-to-Skill. Add a book, document, image, or text to turn it into a structured skill for your agent.</p>
