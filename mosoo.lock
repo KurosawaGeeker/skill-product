@@ -2,5 +2,5 @@ schema = 1
 app_id = "01KZ8ZX52YCNQCFQ61YP9ASFDK"
 
 [[agents]]
-name = "Book to Skill"
-agent_id = "01KZ95E19D6TYFAAHMRDW5SVKD"
+name = "Book to Skill M3"
+agent_id = "01KZ95WAY63PKB3WXB9RF6T3H1"

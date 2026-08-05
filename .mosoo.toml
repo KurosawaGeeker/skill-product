@@ -6,6 +6,6 @@ adapter = "cloudflare-workers"
 wrangler = "wrangler.toml"
 
 [[agents]]
-name = "Book to Skill"
+name = "Book to Skill M3"
 expose = "public_thread"
 env = "MOSOO_AGENT_URL"
