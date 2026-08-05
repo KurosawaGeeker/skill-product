@@ -214,6 +214,21 @@ function publicErrorCode(error) {
 }
 
 function publicErrorMessage(error) {
+  if (error.code === "deployment_agent_call_timeout") {
+    return "The Agent took too long to finish. Try a smaller source or run again.";
+  }
+  if (error.code === "attachments_not_configured") {
+    return "Uploads are not available in this deployment yet.";
+  }
+  if (error.code === "agent_not_configured") {
+    return "The service is not ready yet.";
+  }
+  if (error.code === "run_timeout") {
+    return "The Agent took too long to finish. Try again.";
+  }
+  if (error.code === "run_failed") {
+    return "The Agent could not complete this run.";
+  }
   if (error.code === "mosoo_error") return "Mosoo could not complete this request.";
   return error.message || "Request failed.";
 }
