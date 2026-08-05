@@ -1,4 +1,22 @@
-import appConfig from "../skill-app.config.json" with { type: "json" };
+// Mosoo's first deployment adapter accepts self-contained Worker modules only.
+// Keep this generated snapshot in sync with skill-app.config.json before deploy.
+const appConfig = {
+  repository: "https://github.com/virgiliojr94/book-to-skill",
+  agent: { bindingEnv: "MOSOO_AGENT_URL" },
+  ui: {
+    title: "Book-to-Skill",
+    inputHint: "Turn any technical book, document folder, or collection of sources into a unified agent skill",
+    placeholder: "Add source material to run this skill…",
+    logoUrl: "https://raw.githubusercontent.com/virgiliojr94/book-to-skill/master/docs/assets/logo.png",
+    badges: [
+      { src: "https://img.shields.io/github/v/release/virgiliojr94/book-to-skill?style=for-the-badge&color=blueviolet", href: "https://github.com/virgiliojr94/book-to-skill/releases", alt: "Repository badge" },
+      { src: "https://img.shields.io/badge/Agent_Skills-Open_Standard-blueviolet?style=for-the-badge", href: "", alt: "Repository badge" },
+      { src: "https://img.shields.io/badge/PDF%20%E2%80%A2%20EPUB%20%E2%80%A2%20DOCX%20%E2%80%A2%20MD%20%E2%80%A2%20HTML%20%E2%80%A2%20RTF%20%E2%80%A2%20MOBI-supported-green?style=for-the-badge", href: "", alt: "Repository badge" },
+      { src: "https://img.shields.io/badge/License-MIT-blue?style=for-the-badge", href: "", alt: "Repository badge" },
+      { src: "https://img.shields.io/github/sponsors/virgiliojr94?style=for-the-badge&color=ea4aaa&logo=githubsponsors&logoColor=white", href: "https://github.com/sponsors/virgiliojr94", alt: "Repository badge" }
+    ]
+  }
+};
 
 const REPOSITORY_URL = appConfig.repository;
 const MOSOO_URL = "https://mosoo.ai/";
