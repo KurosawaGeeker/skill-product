@@ -25,8 +25,6 @@ const DEFAULT_AGENT_BINDING_ENV = appConfig.agent?.bindingEnv || "MOSOO_AGENT_UR
 const UI_CONFIG = { ...(appConfig.ui || {}), ...(appConfig.uiOverrides || {}) };
 const MAX_FILE_SIZE = 64 * 1024 * 1024;
 const MAX_FILES = 10;
-const RUN_TIMEOUT_MS = 5 * 60 * 1000;
-const TERMINAL_RUNS = new Set(["completed", "failed", "cancelled", "expired"]);
 
 export default {
   async fetch(request, env) {
@@ -40,9 +38,38 @@ export default {
       return jsonResponse(await resolveSkillMetadata());
     }
 
+    if (request.method === "GET" && url.pathname === "/api/run" && url.searchParams.has("threadId")) {
+      try {
+        return jsonResponse(await getRunStatus(url.searchParams.get("threadId"), env));
+      } catch (error) {
+        return jsonResponse(
+          {
+            error: publicErrorCode(error),
+            message: publicErrorMessage(error)
+          },
+          error.status || 500
+        );
+      }
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/artifacts") {
+      try {
+        return await downloadArtifact(url, env);
+      } catch (error) {
+        return jsonResponse(
+          {
+            error: publicErrorCode(error),
+            message: publicErrorMessage(error)
+          },
+          error.status || 500
+        );
+      }
+    }
+
     if (request.method === "POST" && url.pathname === "/api/run") {
       try {
-        return jsonResponse(await handleRun(request, env));
+        const result = await handleRun(request, env);
+        return jsonResponse(result, result.threadId ? 202 : 200);
       } catch (error) {
         return jsonResponse(
           {
@@ -110,13 +137,73 @@ async function handleRun(request, env) {
   const text = message || "Turn the attached source material into a structured skill.";
   const created = await createThread(binding, text, fileIds);
   const threadId = readThreadId(created);
-  const result = await waitForRun(binding, threadId, created.run?.id);
 
   return {
     threadId,
-    output: result.run?.finalOutput?.text || "",
-    status: result.run?.status || "completed"
+    runId: created.run?.id || null,
+    output: "",
+    status: created.run?.status || "queued",
+    artifacts: []
   };
+}
+
+async function getRunStatus(threadId, env) {
+  const binding = resolveBinding(env);
+  if (binding.kind !== "public") {
+    throw httpError(503, "async_not_configured", "Async Thread status needs the Mosoo Public Thread API configured on the server.");
+  }
+
+  const safeThreadId = requireId(threadId, "threadId");
+  const [thread, fileResponse] = await Promise.all([
+    mosooRequest(binding, `/threads/${encodeURIComponent(safeThreadId)}`, { method: "GET" }),
+    mosooRequest(binding, `/threads/${encodeURIComponent(safeThreadId)}/files`, { method: "GET" })
+  ]);
+  const run = thread.run || {};
+  const artifacts = (fileResponse.files || [])
+    .filter((file) => file.kind === "artifact")
+    .map((file) => ({
+      id: file.id,
+      name: file.name,
+      size: file.size,
+      mimeType: file.mimeType,
+      url: `/api/artifacts?threadId=${encodeURIComponent(safeThreadId)}&fileId=${encodeURIComponent(file.id)}`
+    }));
+
+  return {
+    threadId: safeThreadId,
+    runId: run.id || null,
+    status: run.status || "queued",
+    output: run.finalOutput?.text || "",
+    errorCode: run.error?.code || null,
+    errorMessage: run.error?.message || null,
+    artifacts
+  };
+}
+
+async function downloadArtifact(url, env) {
+  const binding = resolveBinding(env);
+  if (binding.kind !== "public") {
+    throw httpError(503, "async_not_configured", "Artifact downloads need the Mosoo Public Thread API configured on the server.");
+  }
+
+  const threadId = requireId(url.searchParams.get("threadId"), "threadId");
+  const fileId = requireId(url.searchParams.get("fileId"), "fileId");
+  const fileResponse = await mosooRequest(binding, `/threads/${encodeURIComponent(threadId)}/files`, { method: "GET" });
+  const artifact = (fileResponse.files || []).find((file) => file.id === fileId && file.kind === "artifact");
+  if (!artifact) throw httpError(404, "artifact_not_found", "The requested artifact was not found for this Thread.");
+
+  const response = await fetch(`${binding.apiBase}/files/${encodeURIComponent(fileId)}/content`, {
+    headers: { Accept: "application/octet-stream", Authorization: `Bearer ${binding.token}` }
+  });
+  if (!response.ok) {
+    const data = await readResponse(response);
+    throw mosooError(response.status, data);
+  }
+
+  const headers = new Headers();
+  headers.set("Content-Type", artifact.mimeType || response.headers.get("Content-Type") || "application/octet-stream");
+  headers.set("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(artifact.name)}`);
+  return new Response(response.body, { status: 200, headers });
 }
 
 function resolveBinding(env) {
@@ -162,24 +249,6 @@ async function createThread(binding, text, fileIds) {
   });
 }
 
-async function waitForRun(binding, threadId, runId) {
-  const startedAt = Date.now();
-  let current;
-
-  while (Date.now() - startedAt < RUN_TIMEOUT_MS) {
-    current = await mosooRequest(binding, `/threads/${encodeURIComponent(threadId)}`, { method: "GET" });
-    if (current.run && (!runId || current.run.id === runId) && TERMINAL_RUNS.has(current.run.status)) {
-      if (current.run.status !== "completed") {
-        throw httpError(502, "run_failed", `Mosoo run ${current.run.status}.`);
-      }
-      return current;
-    }
-    await delay(1200);
-  }
-
-  throw httpError(504, "run_timeout", "Mosoo took too long to finish this run.");
-}
-
 async function mosooRequest(binding, path, options) {
   const headers = new Headers(options.headers || {});
   headers.set("Accept", "application/json");
@@ -223,6 +292,14 @@ function readFileId(data) {
   return id;
 }
 
+function requireId(value, label) {
+  const normalized = String(value || "").trim();
+  if (!/^[0-9A-Za-z_-]{8,80}$/.test(normalized)) {
+    throw httpError(400, "invalid_id", `${label} is invalid.`);
+  }
+  return normalized;
+}
+
 function mosooError(status, data) {
   const error = new Error(data?.error?.message || data?.message || `Mosoo returned ${status}.`);
   error.status = status;
@@ -248,21 +325,17 @@ function publicErrorMessage(error) {
   if (error.code === "attachments_not_configured") {
     return "Uploads are not available in this deployment yet.";
   }
+  if (error.code === "async_not_configured") {
+    return "Async Thread status is not available in this deployment yet.";
+  }
+  if (error.code === "artifact_not_found") {
+    return "The generated artifact is not available.";
+  }
   if (error.code === "agent_not_configured") {
     return "The service is not ready yet.";
   }
-  if (error.code === "run_timeout") {
-    return "The Agent took too long to finish. Try again.";
-  }
-  if (error.code === "run_failed") {
-    return "The Agent could not complete this run.";
-  }
   if (error.code === "mosoo_error") return "Mosoo could not complete this request.";
   return error.message || "Request failed.";
-}
-
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function jsonResponse(body, status = 200) {
@@ -488,6 +561,9 @@ function renderPage(metadata = defaultSkillMetadata()) {
       .status.error { color: #cf222e; }
       .result { margin-top: 22px; border: 1px solid #d0d7de; border-radius: 6px; overflow: hidden; }
       .result-label { padding: 9px 14px; border-bottom: 1px solid #d8dee4; background: #f6f8fa; color: #57606a; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+      .artifacts { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #d8dee4; }
+      .artifacts:empty { display: none; }
+      .artifact { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #d0d7de; border-radius: 5px; padding: 5px 8px; background: #fff; font-size: 12px; }
       pre { margin: 0; padding: 16px; max-height: 42dvh; overflow: auto; white-space: pre-wrap; word-break: break-word; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
       footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 9px 14px; margin-top: 8px; color: #656d76; font-size: 12px; }
       .badges { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; }
@@ -528,6 +604,7 @@ function renderPage(metadata = defaultSkillMetadata()) {
       <div class="status" id="status" role="status" aria-live="polite"></div>
       <section class="result" id="result" hidden>
         <div class="result-label">Result</div>
+        <div class="artifacts" id="artifacts"></div>
         <pre id="output"></pre>
       </section>
       <footer>
@@ -541,7 +618,9 @@ function renderPage(metadata = defaultSkillMetadata()) {
       const status = document.querySelector('#status');
       const result = document.querySelector('#result');
       const output = document.querySelector('#output');
+      const artifacts = document.querySelector('#artifacts');
       const submit = document.querySelector('#submit');
+      let pollTimer;
 
       input.addEventListener('change', () => {
         filesList.replaceChildren(...Array.from(input.files || []).map((file) => {
@@ -554,6 +633,7 @@ function renderPage(metadata = defaultSkillMetadata()) {
 
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        window.clearTimeout(pollTimer);
         const files = Array.from(input.files || []);
         const message = document.querySelector('#message').value.trim();
         if (!message && files.length === 0) {
@@ -564,8 +644,10 @@ function renderPage(metadata = defaultSkillMetadata()) {
 
         submit.disabled = true;
         status.className = 'status';
-        status.textContent = 'Working…';
+        status.textContent = 'Submitting…';
         result.hidden = true;
+        artifacts.replaceChildren();
+        output.textContent = '';
 
         const body = new FormData();
         body.append('message', message);
@@ -575,16 +657,59 @@ function renderPage(metadata = defaultSkillMetadata()) {
           const response = await fetch('/api/run', { method: 'POST', body });
           const data = await response.json();
           if (!response.ok) throw new Error(data.message || 'Request failed.');
-          output.textContent = data.output || 'The Agent completed without text output.';
-          result.hidden = false;
-          status.textContent = 'Done.';
+          if (!data.threadId) throw new Error('The service did not return a Thread ID.');
+          status.textContent = 'Queued. You can leave this page open while the Agent works…';
+          pollRun(data.threadId);
         } catch (error) {
           status.className = 'status error';
           status.textContent = error.message || 'Request failed.';
-        } finally {
           submit.disabled = false;
         }
       });
+
+      async function pollRun(threadId) {
+        try {
+          const response = await fetch('/api/run?threadId=' + encodeURIComponent(threadId), { cache: 'no-store' });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.message || 'Could not read task status.');
+
+          if (data.status === 'completed') {
+            output.textContent = data.output || 'The Agent completed without text output.';
+            renderArtifacts(data.artifacts || []);
+            result.hidden = false;
+            status.textContent = 'Done.';
+            submit.disabled = false;
+            return;
+          }
+
+          if (['failed', 'cancelled', 'expired'].includes(data.status)) {
+            status.className = 'status error';
+            status.textContent = data.errorMessage || 'The Agent could not complete this run.';
+            submit.disabled = false;
+            return;
+          }
+
+          status.textContent = data.status === 'waiting_input'
+            ? 'The Agent is waiting for more input.'
+            : 'The Agent is working…';
+          pollTimer = window.setTimeout(() => pollRun(threadId), 2500);
+        } catch (error) {
+          status.className = 'status error';
+          status.textContent = error.message || 'Could not read task status.';
+          submit.disabled = false;
+        }
+      }
+
+      function renderArtifacts(items) {
+        artifacts.replaceChildren(...items.map((item) => {
+          const link = document.createElement('a');
+          link.className = 'artifact';
+          link.href = item.url;
+          link.textContent = item.name || 'Download artifact';
+          link.setAttribute('download', item.name || 'artifact');
+          return link;
+        }));
+      }
     </script>
   </body>
 </html>`;
